@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  embedding-api-qwen3vl-rocm:
+    build:
+      context: .
+      dockerfile: Dockerfile.rocm-nomodel
+    image: embedding-api-qwen3vl-rocm-nomodel:latest
+    container_name: embedding-api-qwen3vl-rocm
+    restart: unless-stopped
+    ports:
+      - "${PORT:-6008}:6008"
+    environment:
+      - DEVICE=cuda
+      - MODEL_PATH=${MODEL_PATH:-/app/models/Qwen3-VL-Embedding-2B}
+      - API_KEY=${API_KEY:-sk-hv6xtPbK183j3RR306Fe23B6196b4d919a8e854887F6213d}
+      - PORT=${PORT:-6008}
+      - HOST=${HOST:-0.0.0.0}
+      - EMBEDDING_DIMENSION=${EMBEDDING_DIMENSION:-2048}
+      - PYTORCH_HIP_ALLOC_CONF=max_split_size_mb:1024
+      - HSA_OVERRIDE_GFX_VERSION=${HSA_OVERRIDE_GFX_VERSION:-10.3.0}
+    volumes:
+      # 挂载模型目录（外挂模型）
+      - ${MODEL_PATH:-./models/Qwen3-VL-Embedding-2B}:/app/models/Qwen3-VL-Embedding-2B:ro
+      # 挂载 .env 文件
+      - ${ENV_FILE:-.env}:/app/.env:ro
+    # AMD GPU 设备映射
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+    security_opt:
+      - seccomp:unconfined
+    cap_add:
+      - SYS_PTRACE
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6008/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
