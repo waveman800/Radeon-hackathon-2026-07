@@ -1,0 +1,20 @@
+# FastAPI and Server
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+pydantic>=2.5.0
+starlette>=0.27.0
+
+# Image Processing
+Pillow>=10.0.0
+
+# ML/NLP Libraries
+torch>=2.1.0
+transformers>=4.36.0
+accelerate>=0.25.0
+
+# Model Download
+modelscope>=1.11.0
+
+# Utilities
+numpy>=1.24.0
+python-multipart>=0.0.6
