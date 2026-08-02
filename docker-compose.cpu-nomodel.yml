@@ -1,0 +1,32 @@
+services:
+  embedding-api-cpu:
+    build:
+      context: .
+      dockerfile: Dockerfile.cpu-nomodel
+    image: embedding-api:qwen3vl-cpu-nomodel
+    container_name: embedding-api-qwen3vl-cpu
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:${PORT:-6008}:6008"
+    env_file:
+      - .env
+    environment:
+      - HOST=0.0.0.0
+      - DEVICE=cpu
+    volumes:
+      - ${MODEL_HOST_PATH:-./models/Qwen3-VL-Embedding-2B}:/app/models/Qwen3-VL-Embedding-2B:ro
+      - ./.env:/app/.env:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6008/health"]
+      interval: 60s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 8G
+        reservations:
+          cpus: '2'
+          memory: 4G

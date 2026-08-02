@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multimodal Retrieval Demo - Qwen3-VL</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .image-card:hover .score-badge { opacity: 1; }
+        .score-badge { opacity: 0.8; transition: opacity 0.3s; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <header class="text-center mb-12">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">Multimodal Retrieval Demo</h1>
+            <p class="text-gray-600">Text-to-image and image-to-image retrieval powered by Qwen3-VL-Embedding-2B</p>
+        </header>
+
+        <!-- 搜索栏 -->
+        <div class="max-w-3xl mx-auto bg-white rounded-xl shadow-md p-6 mb-8">
+            <div class="flex flex-col gap-4">
+                <!-- 文本搜索 -->
+                <div class="flex gap-2">
+                    <input type="text" id="textInput" placeholder="Enter a query, for example: a golden retriever dog"
+                        class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <button onclick="searchText()" class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition">
+                        Search by Text
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-4">
+                    <div class="h-px bg-gray-200 flex-1"></div>
+                    <span class="text-gray-400 text-sm">or</span>
+                    <div class="h-px bg-gray-200 flex-1"></div>
+                </div>
+
+                <!-- 图像搜索 -->
+                <div class="flex items-center justify-center w-full">
+                    <label for="imageInput" class="flex flex-col items-center justify-center w-full h-32 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition">
+                        <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                            <svg class="w-8 h-8 mb-4 text-gray-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 20 16">
+                                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 13h3a3 3 0 0 0 0-6h-.025A5.56 5.56 0 0 0 16 6.5 5.5 5.5 0 0 0 5.207 5.021C5.137 5.017 5.071 5 5 5a4 4 0 0 0 0 8h2.167M10 15V6m0 0L8 8m2-2 2 2"/>
+                            </svg>
+                            <p class="mb-2 text-sm text-gray-500"><span class="font-semibold">Click to upload an image</span> or drag and drop it here</p>
+                        </div>
+                        <input id="imageInput" type="file" class="hidden" accept="image/*" onchange="searchImage(this)">
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- 结果展示 -->
+        <div id="loading" class="hidden text-center py-8">
+            <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-blue-500 border-t-transparent"></div>
+            <p class="mt-2 text-gray-600">Searching...</p>
+        </div>
+
+        <div id="resultsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            <!-- 结果将在这里动态生成 -->
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = ""; // 同域访问
+
+        async function performSearch(input) {
+            const loading = document.getElementById('loading');
+            const grid = document.getElementById('resultsGrid');
+            
+            loading.classList.remove('hidden');
+            grid.innerHTML = '';
+
+            try {
+                const response = await fetch('/v1/search', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ input, top_k: 8 })
+                });
+                
+                const results = await response.json();
+                displayResults(results);
+            } catch (error) {
+                alert('Search failed: ' + error.message);
+            } finally {
+                loading.classList.add('hidden');
+            }
+        }
+
+        function searchText() {
+            const text = document.getElementById('textInput').value;
+            if (!text) return;
+            performSearch(text);
+        }
+
+        function searchImage(input) {
+            if (!input.files || !input.files[0]) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const base64 = e.target.result.split(',')[1];
+                performSearch({ type: 'image', data: base64 });
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+
+        function displayResults(results) {
+            const grid = document.getElementById('resultsGrid');
+            grid.innerHTML = results.map(item => `
+                <div class="image-card bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100 transition hover:shadow-lg">
+                    <div class="relative h-48 overflow-hidden bg-gray-200">
+                        <img src="/${item.path}" alt="${item.breed}" class="w-full h-full object-cover">
+                        <div class="score-badge absolute top-2 right-2 bg-black/60 text-white text-xs px-2 py-1 rounded-full">
+                            Similarity: ${(item.score * 100).toFixed(1)}%
+                        </div>
+                    </div>
+                    <div class="p-4">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-xs font-bold uppercase tracking-wider text-blue-600">${item.category}</span>
+                        </div>
+                        <h3 class="text-gray-800 font-semibold capitalize">${item.breed.replace('_', ' ')}</h3>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // 绑定回车键
+        document.getElementById('textInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') searchText();
+        });
+    </script>
+</body>
+</html>
